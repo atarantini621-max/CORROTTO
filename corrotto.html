@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Corrotto</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    width:100%; height:100%;
+    overflow:hidden;
+    background:#070708;
+    touch-action:none;
+    font-family:'Courier New', monospace;
+  }
+
+  canvas#c {
+    position:fixed; inset:0;
+    width:100%; height:100%;
+    image-rendering: pixelated;
+    image-rendering: -moz-crisp-edges;
+    filter: contrast(1.2) brightness(0.95) saturate(1.1);
+  }
+
+  .scan {
+    position:fixed; inset:0; pointer-events:none;
+    background: repeating-linear-gradient(to bottom,
+      rgba(255,255,255,0.04) 0px, rgba(255,255,255,0.04) 1px,
+      transparent 1px, transparent 3px);
+    mix-blend-mode: overlay;
+  }
+
+  .flash {
+    position:fixed; inset:0; pointer-events:none;
+    background:#fff; opacity:0; mix-blend-mode: difference;
+    transition: opacity 0.06s ease-out;
+  }
+
+  .wrap {
+    position:fixed; top:50%; left:50%; transform:translate(-50%,-50%);
+    text-align:center; pointer-events:none; width:100%; padding:0 6%;
+  }
+
+  .glitch {
+    position:relative;
+    display:inline-block;
+    font-size:14vw;
+    font-weight:700;
+    letter-spacing:0.06em;
+    color:#eaeaea;
+    animation: flicker 4.5s infinite;
+  }
+  .glitch::before, .glitch::after {
+    content: attr(data-text);
+    position:absolute; top:0; left:0; width:100%;
+    background:transparent;
+  }
+  .glitch::before {
+    color:#ff2a6d;
+    mix-blend-mode: screen;
+    animation: glitchA 2.4s infinite linear;
+  }
+  .glitch::after {
+    color:#05d9e8;
+    mix-blend-mode: screen;
+    animation: glitchB 3.1s infinite linear;
+  }
+
+  .sub {
+    margin-top:1.2em;
+    font-size:3.4vw;
+    letter-spacing:0.3em;
+    color:rgba(230,230,230,0.35);
+    text-transform:uppercase;
+    animation: flicker 6s infinite;
+  }
+
+  @keyframes flicker {
+    0%, 92%, 100% { opacity:1; }
+    93% { opacity:0.35; }
+    95% { opacity:0.85; }
+    96% { opacity:0.25; }
+    97% { opacity:1; }
+  }
+
+  @keyframes glitchA {
+    0%   { clip-path: inset(0 0 70% 0);  transform: translate(3px,-2px); }
+    10%  { clip-path: inset(60% 0 5% 0); transform: translate(-3px,1px); }
+    20%  { clip-path: inset(20% 0 55% 0); transform: translate(2px,2px); }
+    30%  { clip-path: inset(0 0 85% 0);  transform: translate(-2px,-1px); }
+    40%  { clip-path: inset(45% 0 30% 0); transform: translate(3px,0); }
+    50%  { clip-path: inset(70% 0 10% 0); transform: translate(-1px,2px); }
+    60%  { clip-path: inset(5% 0 65% 0); transform: translate(2px,-2px); }
+    70%  { clip-path: inset(30% 0 40% 0); transform: translate(-3px,1px); }
+    80%  { clip-path: inset(0 0 75% 0);  transform: translate(1px,-1px); }
+    90%  { clip-path: inset(50% 0 15% 0); transform: translate(-2px,2px); }
+    100% { clip-path: inset(0 0 70% 0);  transform: translate(3px,-2px); }
+  }
+
+  @keyframes glitchB {
+    0%   { clip-path: inset(50% 0 10% 0); transform: translate(-3px,2px); }
+    12%  { clip-path: inset(10% 0 60% 0); transform: translate(2px,-1px); }
+    24%  { clip-path: inset(75% 0 0% 0);  transform: translate(-2px,1px); }
+    36%  { clip-path: inset(30% 0 35% 0); transform: translate(3px,0); }
+    48%  { clip-path: inset(5% 0 80% 0);  transform: translate(-1px,-2px); }
+    60%  { clip-path: inset(55% 0 20% 0); transform: translate(2px,2px); }
+    72%  { clip-path: inset(0% 0 70% 0);  transform: translate(-3px,-1px); }
+    84%  { clip-path: inset(40% 0 25% 0); transform: translate(1px,1px); }
+    100% { clip-path: inset(50% 0 10% 0); transform: translate(-3px,2px); }
+  }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="scan"></div>
+<div class="flash" id="flash"></div>
+<div class="wrap">
+  <div class="glitch" id="title" data-text="CORROTTO">CORROTTO</div>
+  <div class="sub">tocca per interferire</div>
+</div>
+
+<script>
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+const flashEl = document.getElementById('flash');
+const titleEl = document.getElementById('title');
+const ORIGINAL = titleEl.getAttribute('data-text');
+const GLITCH_CHARS = 'アイウエオカキクケコサシスセソ#$%&@▓▒░█▌▐♦♥♠♣±÷×01';
+
+let LOWW, LOWH, W, H;
+
+function resize(){
+  W = window.innerWidth;
+  H = window.innerHeight;
+  LOWW = 110;
+  LOWH = Math.max(60, Math.round(LOWW * (H / W)));
+  canvas.width = LOWW;
+  canvas.height = LOWH;
+}
+resize();
+window.addEventListener('resize', resize);
+
+const BARS = ['#ff2a6d','#05d9e8','#f5d300','#00ff87','#7b2ff7'];
+let bursts = [];
+let baseGlitchChance = 0.05;
+
+function glitchStrip(){
+  const h = 1 + Math.floor(Math.random() * 5);
+  const y = Math.floor(Math.random() * Math.max(1, LOWH - h));
+  let imgData;
+  try { imgData = ctx.getImageData(0, y, LOWW, h); } catch(e) { return; }
+  const data = imgData.data;
+  const shift = Math.floor((Math.random() - 0.5) * LOWW * 0.8);
+  const swap = Math.random() < 0.35;
+  const out = new Uint8ClampedArray(data.length);
+  for (let row = 0; row < h; row++) {
+    for (let x = 0; x < LOWW; x++) {
+      let sx = (x - shift) % LOWW;
+      if (sx < 0) sx += LOWW;
+      const si = (row * LOWW + sx) * 4;
+      const di = (row * LOWW + x) * 4;
+      if (swap) {
+        out[di] = data[si+2]; out[di+1] = data[si+1]; out[di+2] = data[si]; out[di+3] = data[si+3];
+      } else {
+        out[di] = data[si]; out[di+1] = data[si+1]; out[di+2] = data[si+2]; out[di+3] = data[si+3];
+      }
+    }
+  }
+  imgData.data.set(out);
+  ctx.putImageData(imgData, 0, y);
+}
+
+function draw(){
+  ctx.fillStyle = '#0a0a0c';
+  ctx.fillRect(0, 0, LOWW, LOWH);
+
+  if (Math.random() < 0.04) {
+    const bw = LOWW / BARS.length;
+    ctx.globalAlpha = 0.05;
+    BARS.forEach((c, i) => { ctx.fillStyle = c; ctx.fillRect(i*bw, 0, bw, LOWH); });
+    ctx.globalAlpha = 1;
+  }
+
+  const noiseCount = Math.floor(LOWW * LOWH * 0.025);
+  for (let i = 0; i < noiseCount; i++) {
+    const x = Math.random() * LOWW, y = Math.random() * LOWH;
+    const v = Math.random() * 255;
+    ctx.fillStyle = `rgba(${v},${v},${v},${Math.random() * 0.18})`;
+    ctx.fillRect(x, y, 1, 1);
+  }
+
+  ctx.fillStyle = 'rgba(0,0,0,0.25)';
+  for (let y = 0; y < LOWH; y += 2) ctx.fillRect(0, y, LOWW, 1);
+
+  bursts = bursts.filter(b => Date.now() - b.time < 650);
+  let chance = baseGlitchChance + (bursts.length ? 0.55 : 0);
+  if (Math.random() < chance) glitchStrip();
+  if (bursts.length && Math.random() < 0.6) glitchStrip();
+
+  bursts.forEach(b => {
+    const age = Date.now() - b.time;
+    const a = Math.max(0, 1 - age / 650);
+    ctx.globalAlpha = 0.22 * a;
+    ctx.fillStyle = b.color;
+    ctx.fillRect(0, b.y - 2, LOWW, 5);
+    ctx.globalAlpha = 1;
+  });
+
+  requestAnimationFrame(draw);
+}
+
+function scrambleTitle(){
+  let count = 0;
+  const id = setInterval(() => {
+    let s = '';
+    for (let i = 0; i < ORIGINAL.length; i++) {
+      s += Math.random() < 0.45 ? GLITCH_CHARS[Math.floor(Math.random() * GLITCH_CHARS.length)] : ORIGINAL[i];
+    }
+    titleEl.textContent = s;
+    titleEl.setAttribute('data-text', s);
+    count++;
+    if (count > 5) {
+      clearInterval(id);
+      titleEl.textContent = ORIGINAL;
+      titleEl.setAttribute('data-text', ORIGINAL);
+    }
+  }, 55);
+}
+
+function trigger(e){
+  const rect = canvas.getBoundingClientRect();
+  const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+  const ly = ((clientY - rect.top) / H) * LOWH;
+  bursts.push({ y: ly, time: Date.now(), color: BARS[Math.floor(Math.random() * BARS.length)] });
+  flashEl.style.opacity = '0.18';
+  setTimeout(() => { flashEl.style.opacity = '0'; }, 60);
+  scrambleTitle();
+}
+
+window.addEventListener('pointerdown', trigger);
+let lastMove = 0;
+window.addEventListener('pointermove', (e) => {
+  if (e.pressure === 0 && !e.buttons) return;
+  const now = Date.now();
+  if (now - lastMove > 90) { lastMove = now; trigger(e); }
+});
+
+draw();
+</script>
+</body>
+</html>
